@@ -67,3 +67,11 @@ jobs:
               licenses=[p for p in files if re.match(r'(license|licen[cs]e|copying|notice|copyright)',PurePosixPath(p).name,re.I)]
               print('LICENSE_FILENAMES',json.dumps(licenses[:20],ensure_ascii=True))
           PY
+      - name: Stage a temporary private copy for the requested cloud test
+        uses: actions/upload-artifact@v4
+        with:
+          name: horizon-private-resource-test-input
+          path: /tmp/voxel-audit.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
