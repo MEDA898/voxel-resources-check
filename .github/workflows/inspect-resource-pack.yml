@@ -21,14 +21,27 @@ jobs:
           from pathlib import PurePosixPath
           with zipfile.ZipFile('/tmp/voxel-audit.zip') as z:
               files={i.filename:i for i in z.infolist() if not i.is_dir()}
-              src=[p for p in files if p.endswith('horizon-resources.json')]
-              assert len(src)==1 and files[src[0]].file_size<1000000, 'Expected one bounded manifest'
-              root=src[0].removesuffix('horizon-resources.json')
+              src=[p for p,k in files.items() if PurePosixPath(p).name=='horizon-resources.json' and k.file_size<1000000 and '__MACOSX' not in PurePosixPath(p).parts]
+              print('ARCHIVE_FILE_COUNT',len(files),'MANIFEST_CANDIDATES',len(src))
+              matching=[]
+              for p in src:
+                  try:
+                      meta=json.loads(z.read(files[p]))
+                      if meta.get('minecraft')=='26.3' and meta.get('schema')==7:
+                          matching.append(p)
+                  except (ValueError,TypeError):
+                      pass
+              if not matching:
+                  print('ZIP_LAYOUT',json.dumps([str(PurePosixPath(p))[:150] for p in list(files)[:14]],ensure_ascii=True))
+                  raise SystemExit('No matching Horizon 26.3 manifest')
+              chosen=min(matching,key=lambda p:(len(PurePosixPath(p).parts),p))
+              print('MATCHING_MANIFESTS',len(matching))
+              root=chosen.removesuffix('horizon-resources.json')
               def read(p,lim=1500000):
                   k=files[root+p]
                   assert k.file_size<lim
                   return z.read(k)
-              m=json.loads(z.read(files[src[0]]))
+              m=json.loads(z.read(files[chosen]))
               def child(p): return [k for k in files if k.startswith(root+p)]
               stem='assets/minecraft/'
               d=json.loads(read(stem+'sounds.json'))
